@@ -23,6 +23,7 @@ $valid_topics = [
     'hosting' => 'Hosting web',
     'web'     => 'Desarrollo web',
     'ai'      => 'Consultoría de IA',
+    'modernization' => 'Modernización de software',
 ];
 
 // A form field is whatever the client sent: `topic[]=x` arrives as an array, and

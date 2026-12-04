@@ -3,7 +3,7 @@ export const services = {
     title: 'Soluciones',
     subtitle:
       'Diseñamos y construimos sistemas inteligentes para resolver problemas reales de negocio — desde automatización puntual hasta arquitecturas de IA completas.',
-    pillarsTitle: 'Cuatro capacidades, un mismo objetivo',
+    pillarsTitle: 'Cinco capacidades, un mismo objetivo',
     pillars: [
       {
         icon: '🧠',
@@ -56,6 +56,18 @@ export const services = {
           'Escalabilidad',
         ],
       },
+      {
+        icon: '🏗️',
+        title: 'Modernización de software',
+        desc: 'Evolucionamos sistemas heredados por etapas, sin detener la operación.',
+        items: [
+          'Auditoría de arquitectura',
+          'Desacoplamiento progresivo',
+          'Modernización de datos y APIs',
+          'Preparación para IA',
+          'Migraciones incrementales',
+        ],
+      },
     ],
     useCasesTitle: 'Casos de uso',
     useCasesSubtitle: 'Así se ven estas soluciones en la práctica.',
@@ -98,7 +110,7 @@ export const services = {
     title: 'Solutions',
     subtitle:
       'We design and build intelligent systems to solve real business problems — from targeted automation to full AI architectures.',
-    pillarsTitle: 'Four capabilities, one goal',
+    pillarsTitle: 'Five capabilities, one goal',
     pillars: [
       {
         icon: '🧠',
@@ -149,6 +161,18 @@ export const services = {
           'Security',
           'Observability',
           'Scalability',
+        ],
+      },
+      {
+        icon: '🏗️',
+        title: 'Software modernization',
+        desc: 'We evolve legacy systems in phases, without halting operations.',
+        items: [
+          'Architecture audit',
+          'Progressive decoupling',
+          'Data & API modernization',
+          'AI readiness',
+          'Incremental migrations',
         ],
       },
     ],

@@ -10,6 +10,7 @@ const ROUTE_META_KEYS = {
   '/hosting': 'hosting',
   '/web-development': 'webDevelopment',
   '/ai-consulting': 'aiConsulting',
+  '/software-modernization': 'softwareModernization',
   '/contact': 'contact',
   '/privacy': 'privacy',
   '/404': 'notFound',

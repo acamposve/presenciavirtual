@@ -46,7 +46,7 @@
 
 /* What we offer */
 .home-services-grid {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   margin-top: 2.5rem;
 }
 
@@ -79,8 +79,9 @@
   transform: translateX(3px);
 }
 
-/* Four columns only while a card keeps ~160 px of usable text; below that the
-   grid follows the same 2 -> 1 ladder as .hosting-grid and .web-development-steps. */
+/* Five cards: three columns keep ~200 px of usable text per card; below that
+   the grid follows the same 2 -> 1 ladder as .hosting-grid and
+   .web-development-steps. */
 @media (max-width: 1100px) {
   .home-services-grid {
     grid-template-columns: repeat(2, 1fr);

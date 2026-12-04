@@ -32,6 +32,11 @@ export const meta = {
       description:
         'Auditoría, hoja de ruta y pilotos de inteligencia artificial para empresas. Primera consulta sin costo.',
     },
+    softwareModernization: {
+      title: 'Modernización de software — Presencia Virtual',
+      description:
+        'Modernización incremental de sistemas heredados: auditoría, desacoplamiento progresivo, APIs y preparación para IA, sin detener tu operación.',
+    },
     contact: {
       title: 'Contacto — Presencia Virtual',
       description: 'Contanos tu proyecto. Atendemos desde Montevideo, Uruguay, a clientes de cualquier país.',
@@ -78,6 +83,11 @@ export const meta = {
       title: 'AI consulting — Presencia Virtual',
       description:
         'Audits, roadmaps and pilots of artificial intelligence for businesses. First consultation is free.',
+    },
+    softwareModernization: {
+      title: 'Software modernization — Presencia Virtual',
+      description:
+        'Incremental modernization of legacy systems: audit, progressive decoupling, APIs and AI readiness, without halting your operation.',
     },
     contact: {
       title: 'Contact — Presencia Virtual',

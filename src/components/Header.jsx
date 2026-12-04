@@ -16,6 +16,7 @@ function Header() {
     { to: '/hosting', label: t.nav.hosting },
     { to: '/web-development', label: t.nav.webDevelopment },
     { to: '/ai-consulting', label: t.nav.aiConsulting },
+    { to: '/software-modernization', label: t.nav.softwareModernization },
   ]
   const offerActive = offerLinks.some((link) => link.to === pathname)
 
