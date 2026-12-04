@@ -8,17 +8,23 @@ import { home } from '../src/i18n/sections/home.js'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 // The hosting card is the exception: /hosting publishes no prices yet, so it sends
 // the visitor to the contact form with the topic pre-selected instead of promising plans.
-const EXPECTED_SERVICES = ['/domains', '/contact?topic=hosting', '/web-development', '/ai-consulting']
+const EXPECTED_SERVICES = [
+  '/domains',
+  '/contact?topic=hosting',
+  '/web-development',
+  '/ai-consulting',
+  '/software-modernization',
+]
 
-test('home services list covers all four core services in es and en', () => {
-  assert.equal(home.es.services.length, 4, 'expected 4 services in es')
-  assert.equal(home.en.services.length, 4, 'expected 4 services in en')
+test('home services list covers all five core services in es and en', () => {
+  assert.equal(home.es.services.length, 5, 'expected 5 services in es')
+  assert.equal(home.en.services.length, 5, 'expected 5 services in en')
 
   const esLinks = home.es.services.map((s) => s.link)
   const enLinks = home.en.services.map((s) => s.link)
 
-  assert.deepEqual(esLinks, EXPECTED_SERVICES, 'es service links do not match expected four services')
-  assert.deepEqual(enLinks, EXPECTED_SERVICES, 'en service links do not match expected four services')
+  assert.deepEqual(esLinks, EXPECTED_SERVICES, 'es service links do not match expected five services')
+  assert.deepEqual(enLinks, EXPECTED_SERVICES, 'en service links do not match expected five services')
 })
 
 test('every service item has icon, title, desc, link, linkLabel', () => {

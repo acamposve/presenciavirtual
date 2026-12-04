@@ -15,11 +15,13 @@ test('resolveTopic: accepts valid topics and normalizes case/whitespace', () => 
   assert.equal(resolveTopic('hosting'), 'hosting')
   assert.equal(resolveTopic('web'), 'web')
   assert.equal(resolveTopic('ai'), 'ai')
+  assert.equal(resolveTopic('modernization'), 'modernization')
 
   // Case-insensitivity and whitespace trimming
   assert.equal(resolveTopic('DOMAIN'), 'domain')
   assert.equal(resolveTopic('  Hosting  '), 'hosting')
   assert.equal(resolveTopic('AI'), 'ai')
+  assert.equal(resolveTopic(' Modernization '), 'modernization')
 })
 
 test('resolveTopic: unknown or missing topics safely default to general', () => {
@@ -58,6 +60,7 @@ test('service pages pass valid topic query parameters to /contact', () => {
     { file: 'Hosting.jsx', expected: 'hosting' },
     { file: 'WebDevelopment.jsx', expected: 'web' },
     { file: 'AiConsulting.jsx', expected: 'ai' },
+    { file: 'SoftwareModernization.jsx', expected: 'modernization' },
   ]
 
   for (const { file, expected } of pages) {

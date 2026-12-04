@@ -8,6 +8,7 @@ import { domains } from './sections/domains'
 import { hosting } from './sections/hosting'
 import { webDevelopment } from './sections/webDevelopment'
 import { aiConsulting } from './sections/aiConsulting'
+import { softwareModernization } from './sections/softwareModernization'
 import { contact } from './sections/contact'
 import { privacy } from './sections/privacy'
 import { footer } from './sections/footer'
@@ -24,6 +25,7 @@ const sections = {
   hosting,
   webDevelopment,
   aiConsulting,
+  softwareModernization,
   contact,
   privacy,
   footer,

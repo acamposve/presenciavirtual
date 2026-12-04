@@ -26,6 +26,7 @@ function Footer() {
               <li><Link to="/hosting">{t.nav.hosting}</Link></li>
               <li><Link to="/web-development">{t.nav.webDevelopment}</Link></li>
               <li><Link to="/ai-consulting">{t.nav.aiConsulting}</Link></li>
+              <li><Link to="/software-modernization">{t.nav.softwareModernization}</Link></li>
               <li><Link to="/contact">{t.nav.contact}</Link></li>
             </ul>
           </div>

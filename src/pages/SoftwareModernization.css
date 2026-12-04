@@ -1,0 +1,90 @@
+/* Software modernization page. Sibling of SoftwareModernization.jsx, same
+   pattern as AiConsulting.css / WebDevelopment.css, using variables from
+   src/styles/globals.css. */
+
+.software-modernization-page .grid {
+  margin-top: 2rem;
+}
+
+/* Methodology steps: a semantic <ol> representing the 4-stage process. */
+.software-modernization-steps {
+  list-style: none;
+  padding: 0;
+  margin: 2.5rem 0 0;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.5rem;
+}
+
+.software-modernization-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 2.5rem 1.75rem 1.75rem;
+  background-color: var(--white);
+  border: 1px solid var(--border-color);
+  border-radius: 0.5rem;
+  box-shadow: var(--shadow);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.software-modernization-step:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+}
+
+.software-modernization-step-number {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.5rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background-color: var(--bg-alt);
+  border: 1px solid var(--border-color);
+  color: var(--accent-dark);
+  font-family: var(--font-heading);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.software-modernization-step h3 {
+  color: var(--ink);
+  margin-bottom: 0.5rem;
+  font-size: 1.15rem;
+}
+
+.software-modernization-step p {
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.55;
+  margin-bottom: 0;
+  flex-grow: 1;
+}
+
+/* Pending case studies: the note replaces the grid until real cases exist. */
+.software-modernization-empty {
+  text-align: center;
+  color: var(--muted);
+  font-style: italic;
+  margin-top: 2rem;
+}
+
+/* Four columns only while a card keeps ~160 px of usable text; below that the
+   grid follows the same 2 -> 1 ladder as .home-services-grid. */
+@media (max-width: 1100px) {
+  .software-modernization-steps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .software-modernization-steps {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+
+  .software-modernization-step {
+    padding: 2rem 1.5rem 1.5rem;
+  }
+}

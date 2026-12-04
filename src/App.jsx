@@ -9,6 +9,7 @@ import Domains from './pages/Domains'
 import Hosting from './pages/Hosting'
 import WebDevelopment from './pages/WebDevelopment'
 import AiConsulting from './pages/AiConsulting'
+import SoftwareModernization from './pages/SoftwareModernization'
 import Contact from './pages/Contact'
 import Privacy from './pages/Privacy'
 import NotFound from './pages/NotFound'
@@ -29,6 +30,7 @@ function App() {
             <Route path="/hosting" element={<Hosting />} />
             <Route path="/web-development" element={<WebDevelopment />} />
             <Route path="/ai-consulting" element={<AiConsulting />} />
+            <Route path="/software-modernization" element={<SoftwareModernization />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="*" element={<NotFound />} />
