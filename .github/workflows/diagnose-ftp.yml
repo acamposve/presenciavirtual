@@ -56,6 +56,29 @@ jobs:
           except Exception as exc:
               print('could not read .htaccess:', exc)
 
+          for sub in ('public_html', 'etc'):
+              try:
+                  ftp.cwd('/' + sub)
+                  print(f'--- {sub} LIST ---')
+                  ftp.retrlines('LIST')
+                  if sub == 'public_html':
+                      for name in ('index.html', '.htaccess'):
+                          try:
+                              chunks = []
+                              ftp.retrbinary(f'RETR {name}', chunks.append)
+                              text = b''.join(chunks).decode('utf-8', 'replace')
+                              print(f'--- public_html/{name} ---')
+                              print(text[:4000])
+                          except Exception as exc:
+                              print(f'could not read public_html/{name}: {exc}')
+                  ftp.cwd('/')
+              except Exception as exc:
+                  print(f'could not list {sub}: {exc}')
+                  try:
+                      ftp.cwd('/')
+                  except Exception:
+                      pass
+
           for path in ('error_log', 'php_errorlog', 'logs/error_log', 'log/error_log', '../error_log'):
               try:
                   size = ftp.size(path)
