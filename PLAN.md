@@ -208,6 +208,12 @@ for the whole site; the workflow now rejects `/` and only allows `clean_slate` f
 `/public_html/`. The current workflow defaults to explicit FTPS
 (`FTP_PROTOCOL=ftps`) on port 21 at `vps-6802600-x.dattaweb.com`.
 
+That home root `.htaccess` is also where Ferozo stores the account's PHP handler:
+replacing it left PHP on 503 while static files worked. It is restored from Ferozo's
+PHP configuration screen, not by hand. The site `.htaccess` in `public_html/` is
+intentionally rewrite-only because `Options` and module blocks caused a 500 here; a
+test guards it.
+
 GitHub configuration (`Settings -> Secrets and variables -> Actions`):
 
 - Secrets: `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`, `API_CONFIG_PHP`.
