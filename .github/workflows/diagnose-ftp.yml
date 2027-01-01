@@ -1,0 +1,165 @@
+name: Diagnose FTP
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      public_html_action:
+        description: "Action on public_html/.htaccess"
+        type: choice
+        options:
+          - none
+          - minimal
+          - disable
+          - php-handlers
+        default: none
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect FTP root
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          PUBLIC_HTML_ACTION: ${{ inputs.public_html_action || 'none' }}
+        run: |
+          python3 - <<'PY'
+          import ftplib
+          import os
+          import ssl
+          import time
+          import urllib.error
+          import urllib.request
+          from io import BytesIO
+
+          host = os.environ['FTP_SERVER']
+          user = os.environ['FTP_USERNAME']
+          password = os.environ['FTP_PASSWORD']
+
+          def http_probe(path):
+              url = f'https://presenciavirtual.net{path}?probe={int(time.time() * 1000)}'
+              req = urllib.request.Request(url, headers={'Cache-Control': 'no-cache'})
+              try:
+                  with urllib.request.urlopen(
+                      req, timeout=20, context=ssl._create_unverified_context()
+                  ) as response:
+                      body = response.read(400).decode('utf-8', 'replace')
+                      return response.status, response.headers.get('Content-Type', ''), body
+              except urllib.error.HTTPError as exc:
+                  body = exc.read(400).decode('utf-8', 'replace')
+                  return exc.code, exc.headers.get('Content-Type', ''), body
+              except Exception as exc:
+                  return 0, '', str(exc)
+
+          ftp = ftplib.FTP_TLS(context=ssl._create_unverified_context())
+          ftp.connect(host, 21, timeout=30)
+          ftp.login(user, password)
+          ftp.prot_p()
+          ftp.set_pasv(True)
+
+          print('PWD:', ftp.pwd())
+          print('--- / LIST ---')
+          ftp.retrlines('LIST')
+
+          for path in ('lastgit-raiz.log', 'public_html/error_log', 'error_log'):
+              try:
+                  chunks = []
+                  ftp.retrbinary(f'RETR {path}', chunks.append)
+                  text = b''.join(chunks).decode('utf-8', 'replace')
+                  print(f'--- {path} ({len(text)} chars) ---')
+                  print(text[-6000:])
+              except Exception as exc:
+                  print(f'no {path}: {exc}')
+
+          ftp.cwd('/public_html')
+          print('--- /public_html LIST ---')
+          ftp.retrlines('LIST')
+          for name in ('index.html', '.htaccess'):
+              try:
+                  chunks = []
+                  ftp.retrbinary(f'RETR {name}', chunks.append)
+                  print(f'--- public_html/{name} ---')
+                  print(b''.join(chunks).decode('utf-8', 'replace')[:4000])
+              except Exception as exc:
+                  print(f'could not read public_html/{name}: {exc}')
+
+          minimal = "\n".join([
+              "<IfModule mod_rewrite.c>",
+              "  RewriteEngine On",
+              "  RewriteBase /",
+              "",
+              "  RewriteCond %{REQUEST_FILENAME} -f [OR]",
+              "  RewriteCond %{REQUEST_FILENAME} -d",
+              "  RewriteRule ^ - [L]",
+              "",
+              "  RewriteCond %{REQUEST_URI} !/api/ [NC]",
+              "  RewriteCond %{REQUEST_URI} !\\.[a-z0-9]{1,6}$ [NC]",
+              "  RewriteRule . /index.html [L]",
+              "</IfModule>",
+              "",
+          ])
+
+          action = os.environ.get('PUBLIC_HTML_ACTION', 'none')
+          print('ACTION:', action)
+
+          if action == 'disable':
+              try:
+                  ftp.delete('.htaccess.disabled')
+              except Exception:
+                  pass
+              ftp.rename('.htaccess', '.htaccess.disabled')
+              print('disabled public_html/.htaccess')
+          elif action == 'minimal':
+              ftp.storbinary('STOR .htaccess', BytesIO(minimal.encode('utf-8')))
+              print('uploaded minimal public_html/.htaccess')
+          elif action == 'php-handlers':
+              candidates = [
+                  ('SetHandler x-httpd-php', 'SetHandler application/x-httpd-php'),
+                  ('AddHandler x-httpd-php', 'AddHandler application/x-httpd-php .php'),
+                  ('SetHandler x-httpd-php-fpm', 'SetHandler application/x-httpd-php-fpm'),
+              ]
+              for version in ('84', '83', '82', '81', '80', '74'):
+                  candidates.append((
+                      f'SetHandler x-httpd-php{version}',
+                      f'SetHandler application/x-httpd-php{version}',
+                  ))
+                  candidates.append((
+                      f'SetHandler x-httpd-ea-php{version}',
+                      f'SetHandler application/x-httpd-ea-php{version}',
+                  ))
+                  candidates.append((
+                      f'AddHandler x-httpd-php{version}',
+                      f'AddHandler application/x-httpd-php{version} .php',
+                  ))
+                  candidates.append((
+                      f'AddHandler x-httpd-ea-php{version}',
+                      f'AddHandler application/x-httpd-ea-php{version} .php',
+                  ))
+
+              try:
+                  for label, directive in candidates:
+                      block = (
+                          '<FilesMatch ".+\\.php$">\n'
+                          '  ' + directive + '\n'
+                          '</FilesMatch>'
+                      ) if directive.startswith('SetHandler') else directive
+                      content = minimal + '\n' + block + '\n'
+                      ftp.storbinary('STOR .htaccess', BytesIO(content.encode('utf-8')))
+                      time.sleep(0.5)
+                      status, ctype, body = http_probe('/api/ping.php')
+                      print(f'--- {label}: HTTP {status} {ctype}')
+                      print(body[:300].replace('\n', ' '))
+                      if status == 200 and '"ok":true' in body.replace(' ', ''):
+                          print('PHP WORKS WITH:', label)
+                          break
+              finally:
+                  ftp.storbinary('STOR .htaccess', BytesIO(minimal.encode('utf-8')))
+                  print('restored minimal public_html/.htaccess')
+
+          ftp.quit()
+          PY
