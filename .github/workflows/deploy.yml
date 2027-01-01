@@ -57,7 +57,7 @@ jobs:
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           API_CONFIG_PHP: ${{ secrets.API_CONFIG_PHP }}
-          FTP_SERVER_DIR: ${{ vars.FTP_SERVER_DIR || '/' }}
+          FTP_SERVER_DIR: ${{ vars.FTP_SERVER_DIR || '/public_html/' }}
           FTP_PROTOCOL: ${{ vars.FTP_PROTOCOL || 'ftps' }}
           FTP_SECURITY: ${{ vars.FTP_SECURITY || 'loose' }}
           FTP_PORT: ${{ vars.FTP_PORT || '21' }}
@@ -106,15 +106,23 @@ jobs:
             exit 1
           fi
 
+          # The FTP root on this Donweb Cloud Server is the account home. It
+          # contains public_html/, etc/, mail/... and is not web-readable; an
+          # .htaccess uploaded there made Apache return 500 for the whole site.
+          if [ "$FTP_SERVER_DIR" = "/" ] || [ "$FTP_SERVER_DIR" = "./" ]; then
+            echo "::error title=Wrong FTP target::The FTP root is the account home on this Donweb Cloud Server, not the document root. Use /public_html/."
+            exit 1
+          fi
+
           if [[ "$API_CONFIG_PHP" != *'<?php'* ]]; then
             echo "::error title=Invalid API_CONFIG_PHP::The secret must contain the complete public/api/config.php file (starting with <?php)."
             exit 1
           fi
 
-          # Deleting the docroot is destructive. The only directory we have verified
-          # as the Donweb/Ferozo document root is the FTP root itself.
-          if [ "$CLEAN_SLATE" = "true" ] && [ "$FTP_SERVER_DIR" != "/" ]; then
-            echo "::error title=Unsafe clean_slate::clean_slate is only allowed with FTP_SERVER_DIR=/. Got: $FTP_SERVER_DIR"
+          # Deleting the docroot is destructive. The verified document root on
+          # this Donweb Cloud Server is /public_html/.
+          if [ "$CLEAN_SLATE" = "true" ] && [ "$FTP_SERVER_DIR" != "/public_html/" ]; then
+            echo "::error title=Unsafe clean_slate::clean_slate is only allowed with FTP_SERVER_DIR=/public_html/. Got: $FTP_SERVER_DIR"
             exit 1
           fi
 
@@ -193,7 +201,7 @@ jobs:
           protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
           security: ${{ vars.FTP_SECURITY || 'loose' }}
           local-dir: ./dist/
-          server-dir: ${{ vars.FTP_SERVER_DIR || '/' }}
+          server-dir: ${{ vars.FTP_SERVER_DIR || '/public_html/' }}
           timeout: 60000
           log-level: standard
           dangerous-clean-slate: ${{ inputs.clean_slate || false }}
