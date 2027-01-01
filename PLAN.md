@@ -190,33 +190,46 @@ policy it needed behind it.
 
 ## Deploy
 
-Publishing is manual. The hosting refuses FTP connections from CI runners, so the
-GitHub Actions deploy step uploaded to a directory that never served the domain
-while reporting success. The workflow was removed instead of left pretending.
+Publishing is automated by [.github/workflows/deploy.yml](.github/workflows/deploy.yml);
+the full setup guide is [DEPLOY.md](DEPLOY.md).
 
-1. On `main`, run `npm run verify` (i18n parity, tests and the production build).
-2. Upload the **whole** `dist/` tree into the domain's Document Root
-   (`public_html/`), keeping the layout: `.htaccess`, `robots.txt`,
-   `sitemap.xml`, `assets/`, the images and `api/`. Everything that lives in
-   `public/` reaches the server through the build, so `dist/api/config.php`
-   (git-ignored, holds the live credentials) is part of the upload: keep `dist/`
-   private and never publish or share it.
-3. Verify from outside, in this order:
-   - `/api/ping.php` -> `config_present: true`. A 404 means `api/` did not
-     arrive; `false` means `config.php` is missing. The endpoint reports which.
-   - `/api/domain-check.php?name=presenciavirtual` -> 200 with `results` and prices.
-   - `/domains?q=presenciavirtual.com` -> the results page with real prices.
-   - `/domains` typed directly -> the app, not a 404: proof the front controller runs.
-   - `/api/config.php` -> 403: proof `api/.htaccess` is enforced.
-4. If deep links still 404, the host is not applying the `.htaccess`: check
-   `AllowOverride`, `mod_rewrite`, and the `Options +FollowSymLinks` the rewrite
-   engine needs in per-directory context.
-5. Line endings: `.gitattributes` forces LF on `.htaccess` and `*.php` because a
-   Windows working tree hands the upload CRLF, which Apache can misread. If a
-   file misbehaves only after uploading, check this before anything else.
+Every pull request runs `verify`. On a push to `main` (including a merged PR) or a
+manual `workflow_dispatch` on `main`, the workflow checks the deploy
+configuration, writes `public/api/config.php` from the `API_CONFIG_PHP` secret,
+builds `dist/`, uploads it with FTPS and verifies the live site with
+`scripts/verify-deploy.mjs`. If a required secret is missing, the deploy job is
+skipped with a warning rather than uploading an incomplete site.
+
+The current host is a Donweb Cloud Server with Ferozo. Its FTP account is rooted
+at the domain's document root, so `FTP_SERVER_DIR` is `/`. `public_html/` belonged
+to the previous hosting and must not be used. The removed workflow connected
+correctly on port 21; it uploaded to the old account root instead of the document
+root, which is why the domain kept serving the old tree. The current workflow
+defaults to explicit FTPS (`FTP_PROTOCOL=ftps`) on port 21.
+
+GitHub configuration (`Settings -> Secrets and variables -> Actions`):
+
+- Secrets: `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`, `API_CONFIG_PHP`.
+- Optional variables: `FTP_SERVER_DIR` (default `/`), `FTP_PROTOCOL` (default
+  `ftps`), `FTP_SECURITY` (default `loose`), `FTP_PORT` (default `21`),
+  `SITE_URL` (default `https://presenciavirtual.net`).
+- `API_CONFIG_PHP` is the complete contents of the git-ignored
+  `public/api/config.php`. The deploy job writes it before building; never commit
+  it.
+
+The current document root still contains the old repository upload (`src/`,
+`public/`, `package.json`, ...). The FTP action only removes files it previously
+tracked, so clean it once: run `workflow_dispatch` with `clean_slate: true` after
+saving any server-only `api/config.php`, or remove those files manually. After
+that, `dist/` is the whole document root. The post-deploy check compares
+`dist/deploy-info.json` with the workflow commit so a wrong FTP path cannot pass
+while serving an older build.
+
+Manual fallback and the check-by-check verification steps are in
+[DEPLOY.md](DEPLOY.md).
 
 ## Risks
-- API credentials must never reach the client or the repo. They currently live in `public/api/config.php`, which is gitignored but is copied into `dist/` by the build, so every deploy artifact contains them.
+- API credentials must never reach the client or the repo. They live in `public/api/config.php` (git-ignored); CI writes that file from the `API_CONFIG_PHP` secret before building. It is copied into `dist/`, so `dist/` must stay private and must never be published or committed.
 - `.uy` domains have local-registry rules and may need manual handling; the store does not sell them, so they are simply absent from results.
 - Domain search needs rate limiting and caching to prevent abuse and slowness (both implemented; the rate limiter holds one exclusive lock across read/check/write).
 - Terms and refund pages are still needed before selling hosting and domains. The

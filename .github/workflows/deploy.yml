@@ -1,0 +1,205 @@
+name: Verify and deploy
+
+# A pull request only verifies. A push to main (including a merged PR) or a manual
+# run on main also deploys the built site to Donweb via FTPS.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      clean_slate:
+        description: "Delete ALL files in FTP_SERVER_DIR before uploading (one-time migration cleanup)"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify (i18n, tests, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint PHP endpoints
+        run: find public -name '*.php' -not -name 'config.php' -print0 | xargs -0 -r -n1 php -l
+
+      - name: Verify
+        run: npm run verify
+
+  deploy-config:
+    name: Check deploy configuration
+    # Deploy only from main. Pull requests still run verify above.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Check required secrets and optional variables
+        id: check
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          API_CONFIG_PHP: ${{ secrets.API_CONFIG_PHP }}
+          FTP_SERVER_DIR: ${{ vars.FTP_SERVER_DIR || '/' }}
+          FTP_PROTOCOL: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          FTP_SECURITY: ${{ vars.FTP_SECURITY || 'loose' }}
+          FTP_PORT: ${{ vars.FTP_PORT || '21' }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://presenciavirtual.net' }}
+          CLEAN_SLATE: ${{ inputs.clean_slate || 'false' }}
+        run: |
+          set -euo pipefail
+
+          missing=()
+          for name in FTP_SERVER FTP_USERNAME FTP_PASSWORD API_CONFIG_PHP; do
+            if [ -z "${!name:-}" ]; then
+              missing+=("$name")
+            fi
+          done
+
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Deploy skipped::Missing GitHub secrets: ${missing[*]}. Add them under Settings > Secrets and variables > Actions, then run this workflow again."
+            {
+              echo "### Deploy skipped"
+              echo
+              echo "Missing repository secrets: \`${missing[*]}\`."
+              echo
+              echo "Add them in [Settings → Secrets and variables → Actions](https://github.com/${GITHUB_REPOSITORY}/settings/secrets/actions) and run the workflow again (or push to \`main\`)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          case "$FTP_PROTOCOL" in
+            ftp|ftps|ftps-legacy) ;;
+            *) echo "::error title=Invalid FTP_PROTOCOL::Use ftp, ftps or ftps-legacy. Got: $FTP_PROTOCOL"; exit 1 ;;
+          esac
+
+          case "$FTP_SECURITY" in
+            strict|loose) ;;
+            *) echo "::error title=Invalid FTP_SECURITY::Use strict or loose. Got: $FTP_SECURITY"; exit 1 ;;
+          esac
+
+          if ! [[ "$FTP_PORT" =~ ^[0-9]+$ ]]; then
+            echo "::error title=Invalid FTP_PORT::FTP_PORT must be numeric. Got: $FTP_PORT"
+            exit 1
+          fi
+
+          if [[ "$FTP_SERVER_DIR" != */ ]]; then
+            echo "::error title=Invalid FTP_SERVER_DIR::FTP_SERVER_DIR must end with a slash. Got: $FTP_SERVER_DIR"
+            exit 1
+          fi
+
+          if [[ "$API_CONFIG_PHP" != *'<?php'* ]]; then
+            echo "::error title=Invalid API_CONFIG_PHP::The secret must contain the complete public/api/config.php file (starting with <?php)."
+            exit 1
+          fi
+
+          # Deleting the docroot is destructive. The only directory we have verified
+          # as the Donweb/Ferozo document root is the FTP root itself.
+          if [ "$CLEAN_SLATE" = "true" ] && [ "$FTP_SERVER_DIR" != "/" ]; then
+            echo "::error title=Unsafe clean_slate::clean_slate is only allowed with FTP_SERVER_DIR=/. Got: $FTP_SERVER_DIR"
+            exit 1
+          fi
+
+          if [ "$FTP_PROTOCOL" = "ftp" ]; then
+            echo "::warning title=Unencrypted FTP::FTP_PROTOCOL=ftp sends the FTP password in clear text. Donweb requires FTPS on many plans."
+          fi
+
+          echo "FTP host: $FTP_SERVER"
+          echo "FTP user: $FTP_USERNAME"
+          echo "FTP protocol: $FTP_PROTOCOL"
+          echo "FTP certificate verification: $FTP_SECURITY"
+          echo "FTP port: $FTP_PORT"
+          echo "FTP server dir: $FTP_SERVER_DIR"
+          echo "Clean slate: $CLEAN_SLATE"
+          echo "Site URL: $SITE_URL"
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Deploy to Donweb via FTPS
+    needs: [verify, deploy-config]
+    if: needs.deploy-config.outputs.ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-donweb-ftp
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Provision API config
+        env:
+          API_CONFIG_PHP: ${{ secrets.API_CONFIG_PHP }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$API_CONFIG_PHP" > public/api/config.php
+          php -l public/api/config.php
+
+      - name: Build
+        run: npm run build
+
+      - name: Add deploy metadata
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          cat > dist/deploy-info.json <<EOF
+          {"commit":"${GITHUB_SHA}","ref":"${GITHUB_REF_NAME}","runId":"${GITHUB_RUN_ID}","builtAt":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+          EOF
+
+      - name: Check production bundle
+        run: |
+          set -euo pipefail
+          for file in dist/index.html dist/.htaccess dist/api/ping.php dist/api/config.php dist/api/.htaccess dist/contact-send.php dist/deploy-info.json; do
+            test -f "$file" || { echo "::error::Missing $file after build"; exit 1; }
+          done
+
+      - name: Deploy dist to the FTP root
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          port: ${{ vars.FTP_PORT || '21' }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          security: ${{ vars.FTP_SECURITY || 'loose' }}
+          local-dir: ./dist/
+          server-dir: ${{ vars.FTP_SERVER_DIR || '/' }}
+          timeout: 60000
+          log-level: standard
+          dangerous-clean-slate: ${{ inputs.clean_slate || false }}
+
+      - name: Verify the live site
+        env:
+          SITE_URL: ${{ vars.SITE_URL || 'https://presenciavirtual.net' }}
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: node scripts/verify-deploy.mjs
