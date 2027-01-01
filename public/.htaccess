@@ -7,6 +7,11 @@
 # directory, so deep links and page reloads work.
 
 <IfModule mod_rewrite.c>
+  # cPanel/Ferozo usually runs with FollowSymLinks off by default. Without
+  # either FollowSymLinks or SymLinksIfOwnerMatch, Apache forbids per-directory
+  # RewriteRules and answers 500 for every request, including real files.
+  Options +FollowSymLinks
+
   RewriteEngine On
 
   # If the site is ever served from a subdirectory instead of the domain root,
@@ -42,7 +47,12 @@
 # </IfModule>
 
 <IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript application/json image/svg+xml
+  # AddOutputFilterByType is provided by mod_filter even though the filter
+  # itself is DEFLATE. Some hosts load mod_deflate without mod_filter; using
+  # the directive there turns the whole .htaccess into a 500.
+  <IfModule mod_filter.c>
+    AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript application/json image/svg+xml
+  </IfModule>
 </IfModule>
 
 <IfModule mod_expires.c>
