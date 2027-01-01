@@ -40,6 +40,13 @@ it is intended only for the first migration cleanup.
   for the site and caused a site-wide 500 in the first attempt; it had to be
   disabled. The workflow rejects `/` and `./` as targets, and only allows
   `clean_slate` for `/public_html/`.
+- The home root `.htaccess` is also where Ferozo keeps the PHP handler for this
+  account. Replacing it left PHP returning 503 while static files worked. Restore
+  it from the panel (**Mi Sitio Web → Configuración de PHP**, save the version);
+  do not recreate the handler by hand.
+- Keep `public_html/.htaccess` rewrite-only. Adding `Options +FollowSymLinks`,
+  `AddOutputFilterByType` or `Expires*` made Apache return 500 for every URL on this
+  host. `tests/deploy-htaccess.test.mjs` guards the minimal version.
 - The host is a Donweb Cloud Server at `vps-6802600-x.dattaweb.com` with a Ferozo
   panel. Use explicit FTPS on port 21 (`FTP_PROTOCOL=ftps`); a plain `ftp`
   connection can be rejected with `550 SSL/TLS required on the control channel`.
@@ -183,6 +190,7 @@ If the workflow cannot run, the same artifact can be published by hand:
 | `/api/config.php` is not 403 | Apache did not apply `api/.htaccess`; check `AllowOverride`. |
 | `/domains` returns 404 | The root `.htaccess` was not uploaded or Apache is not applying `mod_rewrite`. |
 | `500` on every URL after a deploy | The target is wrong or an `.htaccess` was uploaded to the FTP home root. Remove/disable it there and deploy to `/public_html/`. |
+| `503` only on `.php` URLs while static files return 200 | Ferozo's PHP handler is missing or broken in the account home `.htaccess`. Re-save **Mi Sitio Web → Configuración de PHP** in Ferozo (and restart the PHP service if the panel offers it); do not upload `.htaccess` to `/`. |
 | `deploy-info.json` commit mismatch | The upload went to another directory or the CDN served an old copy. Re-run and confirm `FTP_SERVER_DIR=/public_html/`. |
 | `resellerspanel` error on domain-check | Check the `api_password` and `api_username` inside `API_CONFIG_PHP`. The endpoint returns the upstream error without exposing credentials. |
 
