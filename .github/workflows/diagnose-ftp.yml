@@ -1,0 +1,76 @@
+name: Diagnose FTP
+
+on:
+  workflow_dispatch:
+    inputs:
+      disable_htaccess:
+        description: "Rename .htaccess to .htaccess.disabled"
+        type: boolean
+        default: false
+      restore_htaccess:
+        description: "Rename .htaccess.disabled back to .htaccess"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect FTP root
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          DISABLE_HTACCESS: ${{ inputs.disable_htaccess }}
+          RESTORE_HTACCESS: ${{ inputs.restore_htaccess }}
+        run: |
+          python3 - <<'PY'
+          import ftplib
+          import os
+          import ssl
+          import sys
+
+          host = os.environ['FTP_SERVER']
+          user = os.environ['FTP_USERNAME']
+          password = os.environ['FTP_PASSWORD']
+
+          ftp = ftplib.FTP_TLS(context=ssl._create_unverified_context())
+          ftp.connect(host, 21, timeout=30)
+          ftp.login(user, password)
+          ftp.prot_p()
+          ftp.set_pasv(True)
+
+          print('PWD:', ftp.pwd())
+          print('--- LIST ---')
+          ftp.retrlines('LIST')
+
+          try:
+              chunks = []
+              ftp.retrbinary('RETR .htaccess', chunks.append)
+              print('--- .htaccess ---')
+              print(b''.join(chunks).decode('utf-8', 'replace'))
+          except Exception as exc:
+              print('could not read .htaccess:', exc)
+
+          for path in ('error_log', 'php_errorlog', 'logs/error_log', 'log/error_log', '../error_log'):
+              try:
+                  size = ftp.size(path)
+                  print(f'--- {path} ({size} bytes) ---')
+                  chunks = []
+                  ftp.retrbinary(f'RETR {path}', chunks.append)
+                  print(b''.join(chunks)[-20000:].decode('utf-8', 'replace'))
+              except Exception as exc:
+                  print(f'no {path}: {exc}')
+
+          if os.environ.get('DISABLE_HTACCESS') == 'true':
+              ftp.rename('.htaccess', '.htaccess.disabled')
+              print('renamed .htaccess -> .htaccess.disabled')
+          if os.environ.get('RESTORE_HTACCESS') == 'true':
+              ftp.rename('.htaccess.disabled', '.htaccess')
+              print('renamed .htaccess.disabled -> .htaccess')
+
+          ftp.quit()
+          PY
