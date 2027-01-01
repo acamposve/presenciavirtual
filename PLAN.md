@@ -200,24 +200,25 @@ builds `dist/`, uploads it with FTPS and verifies the live site with
 `scripts/verify-deploy.mjs`. If a required secret is missing, the deploy job is
 skipped with a warning rather than uploading an incomplete site.
 
-The current host is a Donweb Cloud Server with Ferozo. Its FTP account is rooted
-at the domain's document root, so `FTP_SERVER_DIR` is `/`. `public_html/` belonged
-to the previous hosting and must not be used. The removed workflow connected
-correctly on port 21; it uploaded to the old account root instead of the document
-root, which is why the domain kept serving the old tree. The current workflow
-defaults to explicit FTPS (`FTP_PROTOCOL=ftps`) on port 21.
+The current host is a Donweb Cloud Server with Ferozo. The FTP account root is the
+account home (it contains `public_html/`, `etc/`, `mail/`, ...), not the document
+root. The site is served from `/public_html/`, so `FTP_SERVER_DIR` defaults to
+`/public_html/`. Uploading an `.htaccess` to the home root made Apache return 500
+for the whole site; the workflow now rejects `/` and only allows `clean_slate` for
+`/public_html/`. The current workflow defaults to explicit FTPS
+(`FTP_PROTOCOL=ftps`) on port 21 at `vps-6802600-x.dattaweb.com`.
 
 GitHub configuration (`Settings -> Secrets and variables -> Actions`):
 
 - Secrets: `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`, `API_CONFIG_PHP`.
-- Optional variables: `FTP_SERVER_DIR` (default `/`), `FTP_PROTOCOL` (default
+- Optional variables: `FTP_SERVER_DIR` (default `/public_html/`), `FTP_PROTOCOL` (default
   `ftps`), `FTP_SECURITY` (default `loose`), `FTP_PORT` (default `21`),
   `SITE_URL` (default `https://presenciavirtual.net`).
 - `API_CONFIG_PHP` is the complete contents of the git-ignored
   `public/api/config.php`. The deploy job writes it before building; never commit
   it.
 
-The current document root still contains the old repository upload (`src/`,
+The current `/public_html/` still contains the old repository upload (`src/`,
 `public/`, `package.json`, ...). The FTP action only removes files it previously
 tracked, so clean it once: run `workflow_dispatch` with `clean_slate: true` after
 saving any server-only `api/config.php`, or remove those files manually. After

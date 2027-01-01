@@ -7,9 +7,10 @@
 # directory, so deep links and page reloads work.
 
 <IfModule mod_rewrite.c>
-  # cPanel/Ferozo usually runs with FollowSymLinks off by default. Without
-  # either FollowSymLinks or SymLinksIfOwnerMatch, Apache forbids per-directory
-  # RewriteRules and answers 500 for every request, including real files.
+  # The rewrite engine needs FollowSymLinks or SymLinksIfOwnerMatch for
+  # per-directory rules. Some hosts disable it; without either Apache forbids
+  # RewriteRule and answers 500 for every request, including real files. Adding
+  # it here is harmless when the host already enables it.
   Options +FollowSymLinks
 
   RewriteEngine On
