@@ -4,14 +4,14 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      disable_htaccess:
-        description: "Rename .htaccess to .htaccess.disabled"
-        type: boolean
-        default: false
-      restore_htaccess:
-        description: "Rename .htaccess.disabled back to .htaccess"
-        type: boolean
-        default: false
+      public_html_action:
+        description: "Action on public_html/.htaccess"
+        type: choice
+        options:
+          - none
+          - disable
+          - minimal
+        default: none
 
 permissions:
   contents: read
@@ -25,14 +25,13 @@ jobs:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
           FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          DISABLE_HTACCESS: ${{ inputs.disable_htaccess }}
-          RESTORE_HTACCESS: ${{ inputs.restore_htaccess }}
+          PUBLIC_HTML_ACTION: ${{ inputs.public_html_action || 'none' }}
         run: |
           python3 - <<'PY'
           import ftplib
           import os
           import ssl
-          import sys
+          from io import BytesIO
 
           host = os.environ['FTP_SERVER']
           user = os.environ['FTP_USERNAME']
@@ -45,56 +44,49 @@ jobs:
           ftp.set_pasv(True)
 
           print('PWD:', ftp.pwd())
-          print('--- LIST ---')
+          print('--- / LIST ---')
           ftp.retrlines('LIST')
 
-          try:
-              chunks = []
-              ftp.retrbinary('RETR .htaccess', chunks.append)
-              print('--- .htaccess ---')
-              print(b''.join(chunks).decode('utf-8', 'replace'))
-          except Exception as exc:
-              print('could not read .htaccess:', exc)
-
-          for sub in ('public_html', 'etc'):
+          ftp.cwd('/public_html')
+          print('--- /public_html LIST ---')
+          ftp.retrlines('LIST')
+          for name in ('index.html', '.htaccess'):
               try:
-                  ftp.cwd('/' + sub)
-                  print(f'--- {sub} LIST ---')
-                  ftp.retrlines('LIST')
-                  if sub == 'public_html':
-                      for name in ('index.html', '.htaccess'):
-                          try:
-                              chunks = []
-                              ftp.retrbinary(f'RETR {name}', chunks.append)
-                              text = b''.join(chunks).decode('utf-8', 'replace')
-                              print(f'--- public_html/{name} ---')
-                              print(text[:4000])
-                          except Exception as exc:
-                              print(f'could not read public_html/{name}: {exc}')
-                  ftp.cwd('/')
-              except Exception as exc:
-                  print(f'could not list {sub}: {exc}')
-                  try:
-                      ftp.cwd('/')
-                  except Exception:
-                      pass
-
-          for path in ('error_log', 'php_errorlog', 'logs/error_log', 'log/error_log', '../error_log'):
-              try:
-                  size = ftp.size(path)
-                  print(f'--- {path} ({size} bytes) ---')
                   chunks = []
-                  ftp.retrbinary(f'RETR {path}', chunks.append)
-                  print(b''.join(chunks)[-20000:].decode('utf-8', 'replace'))
+                  ftp.retrbinary(f'RETR {name}', chunks.append)
+                  print(f'--- public_html/{name} ---')
+                  print(b''.join(chunks).decode('utf-8', 'replace')[:4000])
               except Exception as exc:
-                  print(f'no {path}: {exc}')
+                  print(f'could not read public_html/{name}: {exc}')
 
-          if os.environ.get('DISABLE_HTACCESS') == 'true':
+          action = os.environ.get('PUBLIC_HTML_ACTION', 'none')
+          print('ACTION:', action)
+
+          if action == 'disable':
+              try:
+                  ftp.delete('.htaccess.disabled')
+              except Exception:
+                  pass
               ftp.rename('.htaccess', '.htaccess.disabled')
-              print('renamed .htaccess -> .htaccess.disabled')
-          if os.environ.get('RESTORE_HTACCESS') == 'true':
-              ftp.rename('.htaccess.disabled', '.htaccess')
-              print('renamed .htaccess.disabled -> .htaccess')
+              print('disabled public_html/.htaccess')
+          elif action == 'minimal':
+              minimal = "\n".join([
+                  "<IfModule mod_rewrite.c>",
+                  "  RewriteEngine On",
+                  "  RewriteBase /",
+                  "",
+                  "  RewriteCond %{REQUEST_FILENAME} -f [OR]",
+                  "  RewriteCond %{REQUEST_FILENAME} -d",
+                  "  RewriteRule ^ - [L]",
+                  "",
+                  "  RewriteCond %{REQUEST_URI} !/api/ [NC]",
+                  "  RewriteCond %{REQUEST_URI} !\\.[a-z0-9]{1,6}$ [NC]",
+                  "  RewriteRule . /index.html [L]",
+                  "</IfModule>",
+                  "",
+              ])
+              ftp.storbinary('STOR .htaccess', BytesIO(minimal.encode('utf-8')))
+              print('uploaded minimal public_html/.htaccess')
 
           ftp.quit()
           PY
